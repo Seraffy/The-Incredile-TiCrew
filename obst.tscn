@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://n1rur02ayq4n"]
+
+[ext_resource type="Texture2D" uid="uid://be0vtkl1o3l8m" path="res://block-stop-pause-svgrepo-com.svg" id="1_jnsbo"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_7wiwe"]
+size = Vector2(97, 151)
+
+[node name="Area2D" type="Area2D" unique_id=1653778448]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=117866125]
+position = Vector2(852.5, 259.5)
+shape = SubResource("RectangleShape2D_7wiwe")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1665842005]
+position = Vector2(854.00006, 250)
+scale = Vector2(0.25500005, 0.44000003)
+texture = ExtResource("1_jnsbo")

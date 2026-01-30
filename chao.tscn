@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://dpy5qchhvkqp7"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_enc4q"]
+size = Vector2(127.999985, 5.449998)
+
+[node name="chao" type="StaticBody2D" unique_id=1468645163]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1702457001]
+position = Vector2(-29, 94.75)
+scale = Vector2(10, 10)
+shape = SubResource("RectangleShape2D_enc4q")
+debug_color = Color(0.85245913, 0.2685981, 0.64905447, 0.41960785)
+
+[node name="ColorRect" type="ColorRect" parent="CollisionShape2D" unique_id=772158052]
+visible = false
+offset_left = -63.499996
+offset_top = -1.4749999
+offset_right = 63.399998
+offset_bottom = 1.224998
+color = Color(1, 0.20392157, 1, 1)

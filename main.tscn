@@ -1,0 +1,66 @@
+[gd_scene format=3 uid="uid://b8gtp71w20mls"]
+
+[ext_resource type="Script" uid="uid://cvrtulakf54xw" path="res://player_tscn.gd" id="1_0xm2m"]
+[ext_resource type="PackedScene" uid="uid://dpy5qchhvkqp7" path="res://chao.tscn" id="3_h2yge"]
+[ext_resource type="PackedScene" uid="uid://7oy0bfxbnyu0" path="res://areaaaa.tscn" id="4_lquwl"]
+[ext_resource type="Texture2D" uid="uid://be0vtkl1o3l8m" path="res://block-stop-pause-svgrepo-com.svg" id="5_lquwl"]
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_1bvp3"]
+load_path = "res://.godot/imported/glagla-removebg-preview.png-268094d7be89e5987930fc0af7a21b5c.ctex"
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1bvp3"]
+size = Vector2(30.873377, 52.67897)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_lquwl"]
+size = Vector2(1262, 49)
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_lquwl"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_7mycd"]
+size = Vector2(70.75, 139.75)
+
+[node name="Node2D" type="Node2D" unique_id=139842718]
+
+[node name="Player_tscn" type="CharacterBody2D" parent="." unique_id=17557064]
+position = Vector2(313, 0)
+script = ExtResource("1_0xm2m")
+
+[node name="Sprite2D" type="Sprite2D" parent="Player_tscn" unique_id=653292107]
+position = Vector2(358.79883, 298.34375)
+scale = Vector2(0.40097457, 0.34426063)
+texture = SubResource("CompressedTexture2D_1bvp3")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player_tscn" unique_id=2117306747]
+position = Vector2(361.59766, 323)
+scale = Vector2(3.3362083, 3.1428576)
+shape = SubResource("RectangleShape2D_1bvp3")
+debug_color = Color(0.69270515, 0.4243238, 0.681067, 0.41960785)
+
+[node name="chao" parent="." unique_id=1468645163 instance=ExtResource("3_h2yge")]
+position = Vector2(593, 325)
+
+[node name="CollisionShape2D2" type="CollisionShape2D" parent="chao" unique_id=1397635541]
+position = Vector2(-29, 93)
+shape = SubResource("RectangleShape2D_lquwl")
+
+[node name="ColorRect" type="ColorRect" parent="chao" unique_id=751818364]
+offset_left = -660.0
+offset_top = 67.0
+offset_right = 539.0
+offset_bottom = 106.0
+color = Color(0.7145452, 0.25697297, 0.39897248, 1)
+
+[node name="Area2D" parent="." unique_id=1077299387 instance=ExtResource("4_lquwl")]
+
+[node name="Sprite2D2" type="Sprite2D" parent="Area2D" unique_id=1438849154]
+position = Vector2(947, 323)
+scale = Vector2(0.178125, 0.34)
+texture = ExtResource("5_lquwl")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=349681176]
+position = Vector2(0, -2)
+physics_material_override = SubResource("PhysicsMaterial_lquwl")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" unique_id=1507509117]
+position = Vector2(948, 325)
+shape = SubResource("RectangleShape2D_7mycd")
