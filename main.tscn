@@ -1,15 +1,82 @@
 [gd_scene format=3 uid="uid://b8gtp71w20mls"]
 
 [ext_resource type="Script" uid="uid://cvrtulakf54xw" path="res://player_tscn.gd" id="1_0xm2m"]
+[ext_resource type="Texture2D" uid="uid://dxlxsoew023y8" path="res://Arts/1-removebg-preview.png" id="2_4c57u"]
+[ext_resource type="Texture2D" uid="uid://8gi3qs5bhubh" path="res://Arts/2-removebg-preview.png" id="3_efxa6"]
 [ext_resource type="PackedScene" uid="uid://dpy5qchhvkqp7" path="res://chao.tscn" id="3_h2yge"]
+[ext_resource type="Texture2D" uid="uid://b3y2tkv4l0wol" path="res://Arts/3-removebg-preview.png" id="4_dg77c"]
 [ext_resource type="PackedScene" uid="uid://7oy0bfxbnyu0" path="res://areaaaa.tscn" id="4_lquwl"]
 [ext_resource type="Texture2D" uid="uid://be0vtkl1o3l8m" path="res://block-stop-pause-svgrepo-com.svg" id="5_lquwl"]
+[ext_resource type="Texture2D" uid="uid://nd3r8gkrw1vh" path="res://Arts/4-removebg-preview.png" id="5_ycdy4"]
+[ext_resource type="Texture2D" uid="uid://dsl1prcc0bypr" path="res://Arts/33-removebg-preview.png" id="6_w48qg"]
+[ext_resource type="Texture2D" uid="uid://l06hbn0xxnbs" path="res://Arts/22-removebg-preview.png" id="7_vivmo"]
+[ext_resource type="Texture2D" uid="uid://dbc0fr4jmrpv8" path="res://Arts/5-removebg-preview.png" id="8_efxa6"]
 
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_1bvp3"]
-load_path = "res://.godot/imported/glagla-removebg-preview.png-268094d7be89e5987930fc0af7a21b5c.ctex"
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_2cqfq"]
+radius = 9.295265
+height = 22.094666
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_1bvp3"]
-size = Vector2(30.873377, 52.67897)
+[sub_resource type="Animation" id="Animation_272bh"]
+resource_name = "new_animation"
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_5vw27"]
+_data = {
+&"new_animation": SubResource("Animation_272bh")
+}
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_efxa6"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_4c57u")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_efxa6")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_dg77c")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_ycdy4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_ycdy4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_ycdy4")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_ycdy4")
+}],
+"loop": true,
+"name": &"Gla Parado",
+"speed": 3.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("6_w48qg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_vivmo")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_w48qg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_vivmo")
+}],
+"loop": true,
+"name": &"Gla_Corre",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("8_efxa6")
+}],
+"loop": true,
+"name": &"jump",
+"speed": 5.0
+}]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_lquwl"]
 size = Vector2(1262, 49)
@@ -25,16 +92,24 @@ size = Vector2(70.75, 139.75)
 position = Vector2(313, 0)
 script = ExtResource("1_0xm2m")
 
-[node name="Sprite2D" type="Sprite2D" parent="Player_tscn" unique_id=653292107]
-position = Vector2(358.79883, 298.34375)
-scale = Vector2(0.40097457, 0.34426063)
-texture = SubResource("CompressedTexture2D_1bvp3")
-
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Player_tscn" unique_id=2117306747]
-position = Vector2(361.59766, 323)
-scale = Vector2(3.3362083, 3.1428576)
-shape = SubResource("RectangleShape2D_1bvp3")
-debug_color = Color(0.69270515, 0.4243238, 0.681067, 0.41960785)
+position = Vector2(-208, 81)
+scale = Vector2(3.7653575, 5.1596174)
+shape = SubResource("CapsuleShape2D_2cqfq")
+debug_color = Color(0.6167157, 0.448735, 0.7718332, 0.41960785)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Player_tscn" unique_id=899401492]
+libraries/ = SubResource("AnimationLibrary_5vw27")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Player_tscn" unique_id=739648773]
+light_mask = 0
+texture_filter = 1
+position = Vector2(-205.00002, 86)
+rotation = -0.008726646
+scale = Vector2(1.095, 1)
+sprite_frames = SubResource("SpriteFrames_efxa6")
+animation = &"Gla Parado"
+autoplay = "Gla Parado"
 
 [node name="chao" parent="." unique_id=1468645163 instance=ExtResource("3_h2yge")]
 position = Vector2(593, 325)
@@ -58,7 +133,6 @@ scale = Vector2(0.178125, 0.34)
 texture = ExtResource("5_lquwl")
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=349681176]
-position = Vector2(0, -2)
 physics_material_override = SubResource("PhysicsMaterial_lquwl")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D" unique_id=1507509117]
