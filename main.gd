@@ -1,11 +1,15 @@
 extends Node2D
-## FASE 1 — Saindo de casa rumo ao trabalho.
+## FASE 1 — Saindo de casa até o carro.
+## O Gla mora longe da Pif Paf: primeiro ele corre a pé até a garagem onde
+## está o carro dele; depois começa a FASE 2 (fase2_corrida.gd), uma corrida
+## estilo Top Gear até a Pif Paf.
 ## Monta a fase inteira por código (cenário, obstáculos, inimigos do dia a dia,
 ## cafés coletáveis, checkpoint e chegada) reaproveitando o player e os sprites
 ## que já existiam na cena. Pra editar a fase, mexa nas listas abaixo.
 
 const CHAO_Y := 520.0 ## topo do chão
-const FIM_X := 5000.0 ## onde fica o prédio do trabalho
+const FIM_X := 5000.0 ## onde fica a garagem com o carro do Gla
+const FASE2 := preload("res://fase2_corrida.gd")
 
 var player: CharacterBody2D
 var vidas := 3
@@ -21,8 +25,17 @@ var hud_boost: Label
 var hud_boost_icones: Array[TextureRect] = []
 var hud_boost_anterior: int = -1
 var hud_tempo: Label
+var hud_camada: CanvasLayer
 var overlay: PanelContainer
 var overlay_texto: Label
+
+# Transição para a fase 2 (corrida)
+var fase1_concluida := false
+var tempo_fase1 := 0.0
+var fase2_ativa := false
+var corrida_concluida := false
+var fase2_camada: CanvasLayer
+var fase2: Node2D
 
 var inimigos: Array = []
 var comecou := false
@@ -62,8 +75,17 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if comecou and not jogando and event is InputEventKey and event.pressed \
-			and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_R]:
+	if not (event is InputEventKey and event.pressed):
+		return
+	# ENTER depois de chegar no carro: começa a fase 2 (não recarrega a cena)
+	if fase1_concluida and not fase2_ativa and not corrida_concluida \
+			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		_iniciar_fase2()
+		return
+	# Durante a seleção/contagem/corrida, ENTER é da fase 2 (confirmar carro etc.)
+	if fase2_ativa and not corrida_concluida:
+		return
+	if comecou and not jogando and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_R]:
 		get_tree().reload_current_scene()
 
 
@@ -178,7 +200,7 @@ func _montar_cenario() -> void:
 			wy += 58.0
 		x += w + rng.randf_range(50, 130)
 
-	# Prédio do trabalho (chegada)
+	# Garagem onde fica o carro do Gla (chegada da fase 1)
 	_ret(FIM_X, CHAO_Y - 380, 300, 520, Color(0.35, 0.45, 0.65))
 	var wy2 := CHAO_Y - 345.0
 	while wy2 < CHAO_Y - 60.0:
@@ -187,8 +209,38 @@ func _montar_cenario() -> void:
 			_ret(wx2, wy2, 34, 40, Color(0.9, 0.95, 1.0))
 			wx2 += 58.0
 		wy2 += 66.0
-	_ret(FIM_X + 115, CHAO_Y - 120, 70, 120, Color(0.2, 0.25, 0.4)) # porta
-	_texto("TRABALHO", FIM_X + 55, CHAO_Y - 435, 38, Color(0.1, 0.2, 0.4))
+	_ret(FIM_X + 95, CHAO_Y - 150, 110, 150, Color(0.2, 0.25, 0.4)) # porta da garagem
+	_texto("GARAGEM", FIM_X + 62, CHAO_Y - 435, 38, Color(0.1, 0.2, 0.4))
+	_desenhar_carro_estacionado(FIM_X + 150)
+
+
+func _desenhar_carro_estacionado(cx: float) -> void:
+	# Carrinho estacionado em frente à garagem (vista lateral, com escada no teto)
+	_ret(cx - 95, CHAO_Y - 62, 190, 40, Color(0.92, 0.92, 0.94)) # corpo
+	_ret(cx - 95, CHAO_Y - 62, 190, 8, Color(0.8, 0.2, 0.2)) # faixa vermelha
+	_ret(cx - 62, CHAO_Y - 96, 110, 36, Color(0.92, 0.92, 0.94)) # cabine
+	_ret(cx - 54, CHAO_Y - 90, 44, 24, Color(0.55, 0.75, 0.9)) # vidro traseiro
+	_ret(cx - 4, CHAO_Y - 90, 44, 24, Color(0.55, 0.75, 0.9)) # vidro dianteiro
+	_ret(cx + 88, CHAO_Y - 48, 10, 12, Color(1.0, 0.9, 0.4)) # farol
+	# Escada no teto (o charme do Uno)
+	_ret(cx - 70, CHAO_Y - 104, 130, 5, Color(0.75, 0.75, 0.78))
+	_ret(cx - 70, CHAO_Y - 112, 130, 5, Color(0.75, 0.75, 0.78))
+	for i in 6:
+		_ret(cx - 62 + i * 22, CHAO_Y - 112, 5, 13, Color(0.65, 0.65, 0.68))
+	# Rodas
+	for dx in [-62.0, 62.0]:
+		var roda := Polygon2D.new()
+		roda.polygon = _circulo(17)
+		roda.position = Vector2(cx + dx, CHAO_Y - 20)
+		roda.color = Color(0.12, 0.12, 0.14)
+		roda.z_index = -1
+		add_child(roda)
+		var calota := Polygon2D.new()
+		calota.polygon = _circulo(8)
+		calota.position = Vector2(cx + dx, CHAO_Y - 20)
+		calota.color = Color(0.8, 0.8, 0.82)
+		calota.z_index = -1
+		add_child(calota)
 
 
 func _circulo(raio: float) -> PackedVector2Array:
@@ -383,7 +435,7 @@ func _montar_fase() -> void:
 	checkpoint.body_entered.connect(_on_checkpoint)
 	add_child(checkpoint)
 
-	# Chegada: porta do trabalho
+	# Chegada da fase 1: o carro do Gla na garagem
 	var chegada := Area2D.new()
 	chegada.position = Vector2(FIM_X + 150, CHAO_Y - 70)
 	var gcol := CollisionShape2D.new()
@@ -393,7 +445,7 @@ func _montar_fase() -> void:
 	chegada.add_child(gcol)
 	chegada.body_entered.connect(_on_chegada)
 	add_child(chegada)
-	_texto("Pifs ->", FIM_X - 215, CHAO_Y - 60, 26, Color(0.1, 0.4, 0.2))
+	_texto("MEU CARRO ->", FIM_X - 300, CHAO_Y - 60, 26, Color(0.1, 0.4, 0.2))
 
 
 func _mover_inimigos(delta: float) -> void:
@@ -469,12 +521,54 @@ func _on_chegada(body: Node2D) -> void:
 		return
 	jogando = false
 	player.ativo = false
+	fase1_concluida = true
+	tempo_fase1 = tempo
 	tocar("vitoria")
-	_mostrar_overlay(
-		"GLA CHEGOU NO TRABALHO!\n\n" +
-		#"Tempo: %s\nCafés pegos: %d de %d\nVidas restantes: %d\n\n" +
-		"Mais um dia vencido. Amanhã tem tudo de novo...\n\n" +
-		"[ ENTER ou R pra jogar de novo ]" % [_fmt_tempo(tempo), cafes, cafes_total, vidas]
+	_mostrar_overlay((
+		"GLA CHEGOU NO CARRO!\n\n" +
+		"Tempo da fase 1: %s\nCafés pegos: %d de %d\nVidas restantes: %d\n\n" +
+		"Agora é dirigir até a Pif Paf!\n\n" +
+		"[ ENTER para escolher o carro ]") % [_fmt_tempo(tempo_fase1), cafes, cafes_total, vidas]
+	)
+
+
+# ---------------------------------------------------------------- fase 2
+func _iniciar_fase2() -> void:
+	fase2_ativa = true
+	overlay.visible = false
+	hud_camada.visible = false
+	if sons.has("musica"):
+		sons.musica.stop()
+	fase2_camada = CanvasLayer.new()
+	fase2_camada.layer = 20
+	add_child(fase2_camada)
+	fase2 = FASE2.new()
+	fase2_camada.add_child(fase2)
+	fase2.corrida_terminada.connect(_on_corrida_terminada)
+	fase2.iniciar({"tempo_fase1": tempo_fase1, "cafes": cafes, "cafes_total": cafes_total, "vidas": vidas})
+
+
+func _on_corrida_terminada(resultado: Dictionary) -> void:
+	corrida_concluida = true
+	fase2_ativa = false
+	tocar("vitoria")
+	if is_instance_valid(fase2_camada):
+		fase2_camada.queue_free()
+	hud_camada.visible = true
+	for filho in hud_camada.get_children():
+		if filho != overlay:
+			filho.visible = false
+	var tempo_corrida: float = resultado.get("tempo_corrida", 0.0)
+	_mostrar_overlay((
+		"GLA CHEGOU NA PIF PAF!\n\n" +
+		"Carro: %s\nTempo total: %s (a pé: %s + dirigindo: %s)\n" +
+		"Cafés pegos: %d de %d\nVidas restantes: %d\n\n" +
+		"[ ENTER ou R pra jogar de novo ]") % [
+			resultado.get("carro_nome", "?"),
+			_fmt_tempo(tempo_fase1 + tempo_corrida),
+			_fmt_tempo(tempo_fase1), _fmt_tempo(tempo_corrida),
+			cafes, cafes_total, vidas,
+		]
 	)
 
 
@@ -491,6 +585,7 @@ func _game_over() -> void:
 # ---------------------------------------------------------------- HUD
 func _montar_hud() -> void:
 	var camada := CanvasLayer.new()
+	hud_camada = camada
 	add_child(camada)
 	hud_vidas = _texto("", 24, 16, 32, Color(0.75, 0.15, 0.2), camada)
 	hud_cafes = _texto("", 24, 56, 32, Color(0.45, 0.28, 0.12), camada)
@@ -515,7 +610,7 @@ func _montar_hud() -> void:
 			hud_boost_icones.append(icone)
 		_texto("(Shift/F)", 412, 101, 24, Color(0.3, 0.55, 0.2), camada)
 	hud_tempo = _texto("", 880, 16, 32, Color(0.15, 0.25, 0.45), camada)
-	_texto("Objetivo: chegar no TRABALHO →", 330, 16, 28, Color(0.15, 0.25, 0.45), camada)
+	_texto("Objetivo: chegar no CARRO →", 330, 16, 28, Color(0.15, 0.25, 0.45), camada)
 	_texto("Setas/A,D: mover   Espaço/W: pular   Shift/F: peido-boost   café recarrega o boost", 24, 606, 20, Color.WHITE, camada)
 	_atualizar_hud()
 
@@ -616,6 +711,18 @@ func _montar_titulo() -> void:
 	capa.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	capa.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	camada.add_child(capa)
+	# Missão em duas fases: primeiro o carro, depois a Pif Paf
+	var missao := Label.new()
+	missao.text = "O Gla mora longe da Pif Paf!\nFase 1: chegue no carro.  Fase 2: dirija até a Pif Paf!"
+	missao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	missao.add_theme_font_size_override("font_size", 26)
+	missao.add_theme_color_override("font_color", Color.WHITE)
+	missao.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	missao.add_theme_constant_override("shadow_offset_x", 2)
+	missao.add_theme_constant_override("shadow_offset_y", 2)
+	missao.position = Vector2(176, 96)
+	missao.size = Vector2(800, 80)
+	camada.add_child(missao)
 	var botao := Button.new()
 	botao.text = "▶  INICIAR"
 	botao.add_theme_font_size_override("font_size", 44)
