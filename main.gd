@@ -672,9 +672,11 @@ func _fmt_tempo(segundos: float) -> String:
 # ---------------------------------------------------------------- áudio
 func _montar_audio() -> void:
 	var musica := AudioStreamPlayer.new()
-	var tema: AudioStreamMP3 = load("res://audio/tema.mp3")
-	tema.loop = true
-	musica.stream = tema
+	# Sem o tema.mp3 o jogo roda sem música em vez de quebrar no load.
+	if ResourceLoader.exists("res://audio/tema.mp3"):
+		var tema: AudioStreamMP3 = load("res://audio/tema.mp3")
+		tema.loop = true
+		musica.stream = tema
 	musica.volume_db = -8.0
 	add_child(musica)
 	sons["musica"] = musica
