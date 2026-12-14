@@ -49,6 +49,7 @@ var spr_pombo: Texture2D
 var spr_cone: Texture2D
 var spr_cafe: Texture2D
 var capa: Texture2D
+var glagla: Texture2D
 
 const TAMANHO_TELA := Vector2(1152, 648)
 var _segundo_exibido := -1
@@ -106,9 +107,8 @@ func _comecar() -> void:
 	comecou = true
 	jogando = true
 	player.ativo = true
-	var musica := _musica()
-	if musica and not musica.playing:
-		musica.play()
+	if sons.has("musica") and not sons.musica.playing:
+		sons.musica.play()
 
 
 # ---------------------------------------------------------------- texturas
@@ -118,6 +118,7 @@ func _carregar_texturas() -> void:
 	spr_cone = _textura_ou_reserva("res://Arts/sprites/cone.png", Color(0.95, 0.45, 0.1), 96, 128)
 	spr_cafe = _textura_ou_reserva("res://Arts/sprites/cafe.png", Color(0.9, 0.85, 0.8), 96, 112)
 	capa = _textura_ou_reserva("res://Arts/capa.jpg", Color(0.3, 0.45, 0.7), 1152, 648)
+	glagla = _textura_ou_reserva("res://glagla-removebg-preview.png", Color(0.15, 0.4, 0.85), 408, 612)
 
 
 func _textura_ou_reserva(caminho: String, cor: Color, largura: int, altura: int) -> Texture2D:
@@ -703,20 +704,31 @@ func _fmt_tempo(segundos: float) -> String:
 
 # ---------------------------------------------------------------- áudio
 func _montar_audio() -> void:
-	var musica := AudioStreamPlayer.new()
-	# Sem o tema.mp3 o jogo roda sem música em vez de quebrar no load.
-	if ResourceLoader.exists("res://audio/tema.mp3"):
-		var tema := load("res://audio/tema.mp3") as AudioStreamMP3
-		if tema:
-			tema.loop = true
+	var caminho_musica := "res://audio/tema.mp3"
+
+	if ResourceLoader.exists(caminho_musica):
+		var tema = load(caminho_musica)
+
+		if tema != null:
+			if tema is AudioStreamMP3:
+				tema.loop = true
+
+			var musica := AudioStreamPlayer.new()
 			musica.stream = tema
-	musica.volume_db = -8.0
-	add_child(musica)
-	sons["musica"] = musica
+			musica.volume_db = -8.0
+			add_child(musica)
+			sons["musica"] = musica
+		else:
+			push_warning("Não foi possível carregar a música: " + caminho_musica)
+	else:
+		push_warning("Arquivo de música não encontrado: " + caminho_musica)
+
 	for nome in ["pulo", "dano", "cafe", "vitoria", "derrota", "peido"]:
 		var caminho := "res://audio/%s.wav" % nome
+
 		if not ResourceLoader.exists(caminho):
 			continue
+
 		var p := AudioStreamPlayer.new()
 		p.stream = load(caminho)
 		add_child(p)
@@ -747,6 +759,14 @@ func _montar_titulo() -> void:
 	capa_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	capa_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	camada.add_child(capa_rect)
+	# O Gla em pessoa na tela inicial
+	var gla_rect := TextureRect.new()
+	gla_rect.texture = glagla
+	gla_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gla_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	gla_rect.position = Vector2(483, 178)
+	gla_rect.size = Vector2(186, 280)
+	camada.add_child(gla_rect)
 	# Missão em duas fases: primeiro o carro, depois a Pif Paf
 	var missao := Label.new()
 	missao.text = "O Gla mora longe da Pif Paf!\nFase 1: chegue no carro.  Fase 2: dirija até a Pif Paf!"
@@ -785,6 +805,5 @@ func _montar_titulo() -> void:
 		_comecar()
 	)
 	botao.grab_focus()
-	var musica := _musica()
-	if musica:
-		musica.play()
+	if sons.has("musica"):
+		sons.musica.play()
