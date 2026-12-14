@@ -49,7 +49,7 @@ var spr_pombo: Texture2D
 var spr_cone: Texture2D
 var spr_cafe: Texture2D
 var capa: Texture2D
-var glagla: Texture2D
+var tela_final: Texture2D
 
 const TAMANHO_TELA := Vector2(1152, 648)
 var _segundo_exibido := -1
@@ -117,8 +117,8 @@ func _carregar_texturas() -> void:
 	spr_pombo = _textura_ou_reserva("res://Arts/sprites/pombo.png", Color(0.5, 0.58, 0.68), 144, 128)
 	spr_cone = _textura_ou_reserva("res://Arts/sprites/cone.png", Color(0.95, 0.45, 0.1), 96, 128)
 	spr_cafe = _textura_ou_reserva("res://Arts/sprites/cafe.png", Color(0.9, 0.85, 0.8), 96, 112)
-	capa = _textura_ou_reserva("res://Arts/capa.jpg", Color(0.3, 0.45, 0.7), 1152, 648)
-	glagla = _textura_ou_reserva("res://glagla-removebg-preview.png", Color(0.15, 0.4, 0.85), 408, 612)
+	capa = _textura_ou_reserva("res://Arts/WhatsApp Image 2026-01-28 at 17.26.39.jpeg", Color(0.3, 0.45, 0.7), 1073, 1600)
+	tela_final = _textura_ou_reserva("res://Arts/WhatsApp Image 2026-01-28 at 17.28.16.jpeg", Color(0.25, 0.3, 0.4), 1073, 1600)
 
 
 func _textura_ou_reserva(caminho: String, cor: Color, largura: int, altura: int) -> Texture2D:
@@ -592,17 +592,50 @@ func _on_corrida_terminada(resultado: Dictionary) -> void:
 		if filho != overlay:
 			filho.visible = false
 	var tempo_corrida: float = resultado.get("tempo_corrida", 0.0)
-	_mostrar_overlay((
+	_mostrar_tela_final((
 		"GLA CHEGOU NA PIF PAF!\n\n" +
-		"Carro: %s\nTempo total: %s (a pé: %s + dirigindo: %s)\n" +
+		"Carro: %s\nTempo total: %s\n(a pé: %s + dirigindo: %s)\n" +
 		"Cafés pegos: %d de %d\nVidas restantes: %d\n\n" +
-		"[ ENTER ou R pra jogar de novo ]") % [
+		"Agora é trabalhar...\n\n" +
+		"[ ENTER ou R\npra jogar de novo ]") % [
 			resultado.get("carro_nome", "?"),
 			_fmt_tempo(tempo_fase1 + tempo_corrida),
 			_fmt_tempo(tempo_fase1), _fmt_tempo(tempo_corrida),
 			cafes, cafes_total, vidas,
 		]
 	)
+
+
+func _mostrar_tela_final(txt: String) -> void:
+	# Tela de fim de jogo: Sad Glaydson no escritório (chegou, agora trabalha)
+	var camada := CanvasLayer.new()
+	camada.layer = 30
+	add_child(camada)
+	var fundo := TextureRect.new()
+	fundo.texture = tela_final
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fundo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fundo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	fundo.modulate = Color(0.45, 0.45, 0.5)
+	camada.add_child(fundo)
+	var arte := TextureRect.new()
+	arte.texture = tela_final
+	arte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	arte.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	arte.position = Vector2(394, 0)
+	arte.size = Vector2(364, 648)
+	camada.add_child(arte)
+	var texto := Label.new()
+	texto.text = txt
+	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	texto.add_theme_font_size_override("font_size", 27)
+	texto.add_theme_color_override("font_color", Color.WHITE)
+	texto.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	texto.add_theme_constant_override("shadow_offset_x", 2)
+	texto.add_theme_constant_override("shadow_offset_y", 2)
+	texto.position = Vector2(786, 110)
+	texto.size = Vector2(350, 430)
+	camada.add_child(texto)
 
 
 func _game_over() -> void:
@@ -755,30 +788,34 @@ func _montar_titulo() -> void:
 	camada.add_child(fundo_capa)
 	var capa_rect := TextureRect.new()
 	capa_rect.texture = capa
-	capa_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	capa_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	capa_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	capa_rect.position = Vector2(394, 0)
+	capa_rect.size = Vector2(364, 648)
 	camada.add_child(capa_rect)
-	# O Gla em pessoa na tela inicial
-	var gla_rect := TextureRect.new()
-	gla_rect.texture = glagla
-	gla_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	gla_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	gla_rect.position = Vector2(483, 178)
-	gla_rect.size = Vector2(186, 280)
-	camada.add_child(gla_rect)
 	# Missão em duas fases: primeiro o carro, depois a Pif Paf
 	var missao := Label.new()
-	missao.text = "O Gla mora longe da Pif Paf!\nFase 1: chegue no carro.  Fase 2: dirija até a Pif Paf!"
+	missao.text = "O Gla mora longe\nda Pif Paf!\n\nFase 1: chegue no carro.\nFase 2: dirija até\na Pif Paf!"
 	missao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	missao.add_theme_font_size_override("font_size", 26)
+	missao.add_theme_font_size_override("font_size", 28)
 	missao.add_theme_color_override("font_color", Color.WHITE)
 	missao.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	missao.add_theme_constant_override("shadow_offset_x", 2)
 	missao.add_theme_constant_override("shadow_offset_y", 2)
-	missao.position = Vector2(176, 96)
-	missao.size = Vector2(800, 80)
+	missao.position = Vector2(796, 120)
+	missao.size = Vector2(330, 230)
 	camada.add_child(missao)
+	var controles := Label.new()
+	controles.text = "Setas/A,D: mover\nEspaço/W: pular\nShift/F: peido-boost\ncafé recarrega o boost"
+	controles.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controles.add_theme_font_size_override("font_size", 20)
+	controles.add_theme_color_override("font_color", Color.WHITE)
+	controles.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	controles.add_theme_constant_override("shadow_offset_x", 2)
+	controles.add_theme_constant_override("shadow_offset_y", 2)
+	controles.position = Vector2(796, 495)
+	controles.size = Vector2(330, 120)
+	camada.add_child(controles)
 	var botao := Button.new()
 	botao.text = "▶  INICIAR"
 	botao.add_theme_font_size_override("font_size", 44)
@@ -799,7 +836,7 @@ func _montar_titulo() -> void:
 	botao.add_theme_color_override("font_color", Color(0.15, 0.1, 0.0))
 	camada.add_child(botao)
 	botao.reset_size()
-	botao.position = (TAMANHO_TELA - botao.size) / 2.0 + Vector2(0, 185)
+	botao.position = Vector2(961 - botao.size.x / 2.0, 375)
 	botao.pressed.connect(func() -> void:
 		camada.queue_free()
 		_comecar()
