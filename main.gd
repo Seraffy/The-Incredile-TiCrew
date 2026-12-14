@@ -37,23 +37,27 @@ var corrida_concluida := false
 var fase2_camada: CanvasLayer
 var fase2: Node2D
 
-var inimigos: Array = []
+var inimigos: Array = [] ## cada item: {node, tipo, x0, x1, vel, dir, t}
 var comecou := false
 var sons: Dictionary = {}
-const SPR_CACHORRO := preload("res://Arts/sprites/cachorro.png")
-const SPR_POMBO := preload("res://Arts/sprites/pombo.png")
-const SPR_CONE := preload("res://Arts/sprites/cone.png")
-const SPR_CAFE := preload("res://Arts/sprites/cafe.png")
-const CAPA := preload("res://Arts/capa.jpg") ## {node, tipo, x0, x1, vel, t}
+
+# Texturas carregadas com proteção em _ready(): se um arquivo faltar, entra
+# uma textura de reserva gerada por código e o jogo abre mesmo assim (antes,
+# preload de arquivo ausente quebrava o script inteiro).
+var spr_cachorro: Texture2D
+var spr_pombo: Texture2D
+var spr_cone: Texture2D
+var spr_cafe: Texture2D
+var capa: Texture2D
+
+const TAMANHO_TELA := Vector2(1152, 648)
+var _segundo_exibido := -1
 
 
 func _ready() -> void:
 	add_to_group("jogo")
 	player = $Player_tscn
-	# Remove o chão/obstáculo antigos da cena (a fase nova é montada aqui)
-	for nome in ["chao", "Area2D", "StaticBody2D"]:
-		if has_node(nome):
-			get_node(nome).queue_free()
+	_carregar_texturas()
 	_arrumar_player()
 	player.cargas_boost_mudaram.connect(_on_cargas_boost_mudaram)
 	_montar_cenario()
@@ -66,7 +70,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if jogando:
 		tempo += delta
-		hud_tempo.text = "Tempo: %s" % _fmt_tempo(tempo)
+		# Só reescreve o texto do relógio quando o segundo muda
+		var segundo := int(tempo)
+		if segundo != _segundo_exibido:
+			_segundo_exibido = segundo
+			hud_tempo.text = "Tempo: %s" % _fmt_tempo(tempo)
 		_mover_inimigos(delta)
 		if player.global_position.y > 820.0:
 			_cair_no_buraco()
@@ -75,7 +83,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed):
+	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	# ENTER depois de chegar no carro: começa a fase 2 (não recarrega a cena)
 	if fase1_concluida and not fase2_ativa and not corrida_concluida \
@@ -89,30 +97,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 
 
+func _musica() -> AudioStreamPlayer:
+	# Acesso seguro ao player de música (pode não existir se algo falhar)
+	return sons.get("musica") as AudioStreamPlayer
+
+
 func _comecar() -> void:
 	comecou = true
 	jogando = true
 	player.ativo = true
-	if sons.has("musica") and not sons.musica.playing:
-		sons.musica.play()
+	var musica := _musica()
+	if musica and not musica.playing:
+		musica.play()
+
+
+# ---------------------------------------------------------------- texturas
+func _carregar_texturas() -> void:
+	spr_cachorro = _textura_ou_reserva("res://Arts/sprites/cachorro.png", Color(0.55, 0.38, 0.2), 160, 128)
+	spr_pombo = _textura_ou_reserva("res://Arts/sprites/pombo.png", Color(0.5, 0.58, 0.68), 144, 128)
+	spr_cone = _textura_ou_reserva("res://Arts/sprites/cone.png", Color(0.95, 0.45, 0.1), 96, 128)
+	spr_cafe = _textura_ou_reserva("res://Arts/sprites/cafe.png", Color(0.9, 0.85, 0.8), 96, 112)
+	capa = _textura_ou_reserva("res://Arts/capa.jpg", Color(0.3, 0.45, 0.7), 1152, 648)
+
+
+func _textura_ou_reserva(caminho: String, cor: Color, largura: int, altura: int) -> Texture2D:
+	if ResourceLoader.exists(caminho):
+		var tex := load(caminho) as Texture2D
+		if tex:
+			return tex
+	push_warning("Textura não encontrada, usando reserva: " + caminho)
+	# Reserva: retângulo colorido com borda, gerado por código
+	var img := Image.create(largura, altura, false, Image.FORMAT_RGBA8)
+	img.fill(cor)
+	var borda := cor.darkened(0.35)
+	var esp := maxi(2, largura / 24)
+	img.fill_rect(Rect2i(0, 0, largura, esp), borda)
+	img.fill_rect(Rect2i(0, altura - esp, largura, esp), borda)
+	img.fill_rect(Rect2i(0, 0, esp, altura), borda)
+	img.fill_rect(Rect2i(largura - esp, 0, esp, altura), borda)
+	return ImageTexture.create_from_image(img)
 
 
 # ---------------------------------------------------------------- player/câmera
 func _arrumar_player() -> void:
-	# Normaliza posição/escala que estavam deslocadas na cena original
+	# Posição inicial e câmera (sprite/colisão já vêm certos da cena)
 	player.position = respawn
 	player.z_index = 5
-	var sprite: AnimatedSprite2D = player.get_node("AnimatedSprite2D")
-	sprite.position = Vector2(0, -55)
-	sprite.rotation = 0.0
-	sprite.scale = Vector2(1.1, 1.1)
-	var col: CollisionShape2D = player.get_node("CollisionShape2D")
-	col.position = Vector2(0, -50)
-	col.scale = Vector2.ONE
-	var capsula := CapsuleShape2D.new()
-	capsula.radius = 20.0
-	capsula.height = 100.0
-	col.shape = capsula
 	var camera := Camera2D.new()
 	camera.position = Vector2(0, -120)
 	camera.limit_left = 0
@@ -308,6 +338,8 @@ func _poca(x: float) -> void:
 
 func _sprite(tex: Texture2D, altura: float, pai: Node) -> Sprite2D:
 	var s := Sprite2D.new()
+	if tex == null or tex.get_height() <= 0:
+		tex = _textura_ou_reserva("", Color(0.8, 0.3, 0.6), 64, 64)
 	s.texture = tex
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var escala := altura / tex.get_height()
@@ -326,7 +358,7 @@ func _cone(x: float) -> void:
 	col.shape = forma
 	corpo.add_child(col)
 	add_child(corpo)
-	var spr := _sprite(SPR_CONE, 84.0, self)
+	var spr := _sprite(spr_cone, 84.0, self)
 	spr.position = Vector2(x, CHAO_Y - 42)
 
 
@@ -334,9 +366,8 @@ func _cachorro(x0: float, x1: float) -> void:
 	var no := Node2D.new()
 	no.position = Vector2(x0, CHAO_Y)
 	add_child(no)
-	var spr := _sprite(SPR_CACHORRO, 88.0, no)
+	var spr := _sprite(spr_cachorro, 88.0, no)
 	spr.position = Vector2(0, -44)
-	_texto("", -72, -122, 22, Color(0.6, 0.15, 0.1), no)
 	var area := Area2D.new()
 	var col := CollisionShape2D.new()
 	var forma := RectangleShape2D.new()
@@ -353,8 +384,7 @@ func _pombo(x0: float, x1: float, altura: float) -> void:
 	var no := Node2D.new()
 	no.position = Vector2(x0, altura)
 	add_child(no)
-	_sprite(SPR_POMBO, 92.0, no)
-	_texto("", -30, -72, 22, Color(0.35, 0.35, 0.45), no)
+	_sprite(spr_pombo, 92.0, no)
 	var area := Area2D.new()
 	var col := CollisionShape2D.new()
 	var forma := CircleShape2D.new()
@@ -371,7 +401,7 @@ func _cafe(x: float, y: float) -> void:
 	var no := Node2D.new()
 	no.position = Vector2(x, y)
 	add_child(no)
-	_sprite(SPR_CAFE, 56.0, no)
+	_sprite(spr_cafe, 56.0, no)
 	var area := Area2D.new()
 	var col := CollisionShape2D.new()
 	var forma := CircleShape2D.new()
@@ -380,7 +410,8 @@ func _cafe(x: float, y: float) -> void:
 	area.add_child(col)
 	area.body_entered.connect(_on_cafe.bind(no))
 	no.add_child(area)
-	var tween := create_tween().set_loops()
+	# Tween ligado ao nó do café: morre junto quando o café é coletado
+	var tween := no.create_tween().set_loops()
 	tween.tween_property(no, "position:y", y - 10.0, 0.7).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(no, "position:y", y, 0.7).set_trans(Tween.TRANS_SINE)
 
@@ -537,8 +568,9 @@ func _iniciar_fase2() -> void:
 	fase2_ativa = true
 	overlay.visible = false
 	hud_camada.visible = false
-	if sons.has("musica"):
-		sons.musica.stop()
+	var musica := _musica()
+	if musica:
+		musica.stop()
 	fase2_camada = CanvasLayer.new()
 	fase2_camada.layer = 20
 	add_child(fase2_camada)
@@ -640,7 +672,7 @@ func _mostrar_overlay(txt: String) -> void:
 	overlay_texto.text = txt
 	overlay.visible = true
 	overlay.reset_size()
-	overlay.position = (Vector2(1152, 648) - overlay.size) / 2.0
+	overlay.position = (TAMANHO_TELA - overlay.size) / 2.0
 
 
 func _atualizar_hud() -> void:
@@ -656,7 +688,7 @@ func _atualizar_hud() -> void:
 				hud_boost_icones[i].modulate = Color(1, 1, 1, 1) if i < atual else Color(0.4, 0.4, 0.4, 0.35)
 			if hud_boost_anterior >= 0 and atual > hud_boost_anterior:
 				# Pulso no ícone recarregado pelo café
-				var icone := hud_boost_icones[atual - 1]
+				var icone := hud_boost_icones[clampi(atual - 1, 0, maximo - 1)]
 				icone.scale = Vector2(1.35, 1.35)
 				create_tween().tween_property(icone, "scale", Vector2.ONE, 0.25)
 		else:
@@ -674,9 +706,10 @@ func _montar_audio() -> void:
 	var musica := AudioStreamPlayer.new()
 	# Sem o tema.mp3 o jogo roda sem música em vez de quebrar no load.
 	if ResourceLoader.exists("res://audio/tema.mp3"):
-		var tema: AudioStreamMP3 = load("res://audio/tema.mp3")
-		tema.loop = true
-		musica.stream = tema
+		var tema := load("res://audio/tema.mp3") as AudioStreamMP3
+		if tema:
+			tema.loop = true
+			musica.stream = tema
 	musica.volume_db = -8.0
 	add_child(musica)
 	sons["musica"] = musica
@@ -691,8 +724,9 @@ func _montar_audio() -> void:
 
 
 func tocar(nome: String) -> void:
-	if sons.has(nome):
-		sons[nome].play()
+	var p := sons.get(nome) as AudioStreamPlayer
+	if p and is_instance_valid(p):
+		p.play()
 
 
 # ---------------------------------------------------------------- tela inicial
@@ -701,18 +735,18 @@ func _montar_titulo() -> void:
 	camada.layer = 10
 	add_child(camada)
 	var fundo_capa := TextureRect.new()
-	fundo_capa.texture = CAPA
+	fundo_capa.texture = capa
 	fundo_capa.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fundo_capa.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fundo_capa.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	fundo_capa.modulate = Color(0.45, 0.45, 0.5)
 	camada.add_child(fundo_capa)
-	var capa := TextureRect.new()
-	capa.texture = CAPA
-	capa.set_anchors_preset(Control.PRESET_FULL_RECT)
-	capa.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	capa.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	camada.add_child(capa)
+	var capa_rect := TextureRect.new()
+	capa_rect.texture = capa
+	capa_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	capa_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	capa_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	camada.add_child(capa_rect)
 	# Missão em duas fases: primeiro o carro, depois a Pif Paf
 	var missao := Label.new()
 	missao.text = "O Gla mora longe da Pif Paf!\nFase 1: chegue no carro.  Fase 2: dirija até a Pif Paf!"
@@ -745,10 +779,12 @@ func _montar_titulo() -> void:
 	botao.add_theme_color_override("font_color", Color(0.15, 0.1, 0.0))
 	camada.add_child(botao)
 	botao.reset_size()
-	botao.position = (Vector2(1152, 648) - botao.size) / 2.0 + Vector2(0, 185)
+	botao.position = (TAMANHO_TELA - botao.size) / 2.0 + Vector2(0, 185)
 	botao.pressed.connect(func() -> void:
 		camada.queue_free()
 		_comecar()
 	)
 	botao.grab_focus()
-	sons.musica.play()
+	var musica := _musica()
+	if musica:
+		musica.play()

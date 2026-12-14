@@ -17,6 +17,11 @@ const BOOST_DURACAO := 0.32 ## segundos que cada peido impulsiona
 const BOOST_RECARGA := 0.45 ## tempo mínimo entre um boost e outro
 const BOOST_SUBIDA_AEREA := -170.0 ## empurrãozinho pra cima ao peidar no ar
 
+# --- Dano (valores do empurrão e da invencibilidade) ---
+const DANO_EMPURRAO_X := 320.0
+const DANO_EMPURRAO_Y := -380.0
+const DANO_INVENCIVEL := 1.5 ## segundos piscando sem levar outro dano
+
 var ativo := false ## vira true quando a fase começa (main.gd controla)
 var invencivel := false
 var cargas_boost := BOOST_CARGAS_MAX
@@ -26,6 +31,8 @@ var _boost_recarga_restante := 0.0
 var _ultima_direcao := 1.0 ## pra onde o Gla está virado (1 = direita)
 var _boost_tecla_antes := false
 var _particulas_peido: CPUParticles2D
+var _tween_boost: Tween
+var _tween_dano: Tween
 
 @onready var animation: AnimatedSprite2D = $AnimatedSprite2D
 
@@ -149,10 +156,13 @@ func tentar_boost(direcao_input: float) -> bool:
 	_particulas_peido.direction = Vector2(-_ultima_direcao, 0)
 	_particulas_peido.emitting = true
 	get_tree().call_group("jogo", "tocar", "peido")
-	# Esticadinha cômica do sprite durante o impulso
-	var tween := create_tween()
-	tween.tween_property(animation, "scale", Vector2(1.45, 0.95), 0.08)
-	tween.tween_property(animation, "scale", Vector2(1.1, 1.1), 0.22)
+	# Esticadinha cômica do sprite durante o impulso (mata o tween anterior
+	# para boosts seguidos não brigarem pela escala do sprite)
+	if _tween_boost and _tween_boost.is_valid():
+		_tween_boost.kill()
+	_tween_boost = create_tween()
+	_tween_boost.tween_property(animation, "scale", Vector2(1.45, 0.95), 0.08)
+	_tween_boost.tween_property(animation, "scale", Vector2(1.1, 1.1), 0.22)
 	return true
 
 
@@ -173,13 +183,22 @@ func levar_dano(origem_x: float) -> void:
 	_boost_restante = 0.0
 	if _particulas_peido:
 		_particulas_peido.emitting = false
-	velocity.x = signf(global_position.x - origem_x) * 320.0
+	velocity.x = signf(global_position.x - origem_x) * DANO_EMPURRAO_X
 	if velocity.x == 0.0:
-		velocity.x = -320.0
-	velocity.y = -380.0
-	var tween := create_tween().set_loops(6)
-	tween.tween_property(animation, "modulate:a", 0.25, 0.125)
-	tween.tween_property(animation, "modulate:a", 1.0, 0.125)
-	await get_tree().create_timer(1.5).timeout
+		velocity.x = -DANO_EMPURRAO_X
+	velocity.y = DANO_EMPURRAO_Y
+	# O fim da invencibilidade vem pelo próprio tween (sem await: se a cena
+	# recarregar no meio, nada tenta acessar um nó já liberado)
+	if _tween_dano and _tween_dano.is_valid():
+		_tween_dano.kill()
+	_tween_dano = create_tween()
+	var piscadas := 6
+	for i in piscadas:
+		_tween_dano.tween_property(animation, "modulate:a", 0.25, DANO_INVENCIVEL / (piscadas * 2.0))
+		_tween_dano.tween_property(animation, "modulate:a", 1.0, DANO_INVENCIVEL / (piscadas * 2.0))
+	_tween_dano.tween_callback(_fim_invencibilidade)
+
+
+func _fim_invencibilidade() -> void:
 	invencivel = false
 	animation.modulate.a = 1.0

@@ -15,7 +15,6 @@ const ALTURA := 648.0
 const SEG := 200.0 ## comprimento de cada segmento
 const RUMBLE := 3 ## segmentos por troca de cor da zebra
 const ROAD_W := 2100.0 ## meia-largura da pista
-const LANES := 3
 const CAM_H := 1050.0
 const FOV := 100.0
 const DRAW_DIST := 180 ## segmentos desenhados à frente
@@ -80,6 +79,8 @@ var tremida := 0.0
 var sky_offset := 0.0
 var hill_offset := 0.0
 var tempo_total := 0.0
+var direcao_visual := 0.0 ## inclinação do carro do jogador ao virar
+var _rng_faiscas := RandomNumberGenerator.new()
 
 # contagem / banners / textos flutuantes / partículas
 var contagem_t := 0.0
@@ -144,6 +145,15 @@ func iniciar(_dados: Dictionary) -> void:
 	melhor_volta = -1.0
 	voltas_completas = 0
 	colisoes = 0
+	colisao_cooldown = 0.0
+	empurrao = 0.0
+	tremida = 0.0
+	direcao_visual = 0.0
+	contagem_t = 0.0
+	contagem_num = 4
+	banner_texto = ""
+	banner_timer = 0.0
+	chegada_timer = 0.0
 	sinal_emitido = false
 	textos_flutuantes.clear()
 	faiscas.clear()
@@ -253,12 +263,14 @@ func _add_road(enter: int, hold: int, leave: int, curve: float, y: float) -> voi
 	var start_y := _ultimo_y()
 	var end_y := start_y + y * SEG
 	var total := enter + hold + leave
+	if total <= 0:
+		return
 	for i in enter:
-		_add_segment(_ease_in(0.0, curve, float(i) / enter), _ease_in_out(start_y, end_y, float(i) / total))
+		_add_segment(_ease_in(0.0, curve, float(i) / maxi(enter, 1)), _ease_in_out(start_y, end_y, float(i) / total))
 	for i in hold:
 		_add_segment(curve, _ease_in_out(start_y, end_y, float(enter + i) / total))
 	for i in leave:
-		_add_segment(_ease_in_out(curve, 0.0, float(i) / leave), _ease_in_out(start_y, end_y, float(enter + hold + i) / total))
+		_add_segment(_ease_in_out(curve, 0.0, float(i) / maxi(leave, 1)), _ease_in_out(start_y, end_y, float(enter + hold + i) / total))
 
 
 func _montar_pista() -> void:
@@ -323,6 +335,8 @@ func _montar_pickups() -> void:
 func _montar_minimapa() -> void:
 	# Integra as curvas dos segmentos para gerar o contorno 2D do circuito.
 	# Uma correção distribuída fecha o loop (giro total = 360°).
+	if total_segmentos <= 0:
+		return
 	var k := 0.011
 	var giro_total := 0.0
 	for c in seg_curve:
@@ -518,7 +532,7 @@ func _atualizar_corrida(delta: float) -> void:
 	hill_offset = fposmod(hill_offset + 0.002 * curva * desloc / SEG, 1.0)
 
 	_atualizar_trafego(delta)
-	_checar_colisoes(delta)
+	_checar_colisoes()
 	_checar_pickups()
 	_checar_voltas()
 
@@ -610,7 +624,7 @@ func _atualizar_trafego(delta: float) -> void:
 					a.z = _wrap_z(b.z - 280.0)
 
 
-func _checar_colisoes(delta: float) -> void:
+func _checar_colisoes() -> void:
 	var pz := _player_z_mod()
 	for carro in trafego:
 		var dz := _diff_z(carro.z, pz)
@@ -680,13 +694,11 @@ func _pos_carro_jogador() -> Vector2:
 
 func _soltar_faiscas(cor: Color, qtd: int) -> void:
 	var base := _pos_carro_jogador() + Vector2(0, -70)
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
 	for i in qtd:
 		faiscas.append({
-			"pos": base + Vector2(rng.randf_range(-90, 90), rng.randf_range(-30, 30)),
-			"vel": Vector2(rng.randf_range(-260, 260), rng.randf_range(-320, 60)),
-			"vida": rng.randf_range(0.3, 0.7), "cor": cor,
+			"pos": base + Vector2(_rng_faiscas.randf_range(-90, 90), _rng_faiscas.randf_range(-30, 30)),
+			"vel": Vector2(_rng_faiscas.randf_range(-260, 260), _rng_faiscas.randf_range(-320, 60)),
+			"vida": _rng_faiscas.randf_range(0.3, 0.7), "cor": cor,
 		})
 
 
@@ -807,6 +819,8 @@ func _montar_audio() -> void:
 
 
 func _tocar_sfx(stream: AudioStreamWAV) -> void:
+	if sfx_players.is_empty() or stream == null:
+		return
 	var p: AudioStreamPlayer = sfx_players[sfx_idx % sfx_players.size()]
 	sfx_idx += 1
 	p.stream = stream
@@ -884,21 +898,33 @@ func _atualizar_visibilidade_ui() -> void:
 	lbl_volta.visible = not selecao
 
 
+var _txt_velocidade := ""
+var _txt_tempo := ""
+var _txt_volta := ""
+
+
 func _atualizar_labels() -> void:
 	if estado == "selecao":
 		return
+	# Só reescreve o texto dos labels quando ele realmente muda
 	var kmh := int(speed / max_speed * float(carro_atual().vel_exibida))
-	lbl_velocidade.text = "%d km/h" % kmh
+	var txt_vel := "%d km/h" % kmh
+	if txt_vel != _txt_velocidade:
+		_txt_velocidade = txt_vel
+		lbl_velocidade.text = txt_vel
 	var restante := DISTANCIA_KM * (1.0 - _progresso())
-	lbl_tempo.text = "Tempo: %s\nVolta: %s  Melhor: %s\nFaltam: %.1f km" % [
+	var txt_tempo := "Tempo: %s\nVolta: %s  Melhor: %s\nFaltam: %.1f km" % [
 		_fmt_tempo(tempo_corrida), _fmt_tempo(tempo_volta), _fmt_tempo(melhor_volta), restante]
-	lbl_volta.text = "VOLTA %d/%d" % [mini(voltas_completas + 1, TOTAL_VOLTAS), TOTAL_VOLTAS]
+	if txt_tempo != _txt_tempo:
+		_txt_tempo = txt_tempo
+		lbl_tempo.text = txt_tempo
+	var txt_volta := "VOLTA %d/%d" % [mini(voltas_completas + 1, TOTAL_VOLTAS), TOTAL_VOLTAS]
+	if txt_volta != _txt_volta:
+		_txt_volta = txt_volta
+		lbl_volta.text = txt_volta
 
 
 # ---------------------------------------------------------------- desenho
-var direcao_visual := 0.0
-
-
 func _draw() -> void:
 	if estado == "selecao":
 		_desenhar_selecao()
@@ -936,7 +962,7 @@ func _desenhar_selecao() -> void:
 	_texto_centro("◀ ▶ para trocar  •  ENTER para correr", 576, 86, 19, Color(0.75, 0.78, 0.85))
 	var carro := carro_atual()
 	_texto_centro(carro.nome, 576, 132, 46, Color.WHITE)
-	_desenhar_carro(Vector2(576, 478), 540.0, carro, 0.0, false, false, tempo_total)
+	_desenhar_carro(Vector2(576, 478), 540.0, carro, 0.0, false, tempo_total)
 	_texto_centro("Vel. máxima: %d km/h" % int(carro.vel_exibida), 576, 494, 20, Color(1.0, 0.9, 0.4))
 	# Barras de stats
 	var nomes := ["Velocidade", "Aceleração", "Curva"]
@@ -1218,7 +1244,7 @@ func _desenhar_carro_trafego(c: Dictionary, pr: Dictionary) -> void:
 	if base_y - dest_w * 0.55 >= pr.clip:
 		return
 	var dados := {"cor": c.cor, "estilo": c.estilo, "nome": ""}
-	_desenhar_carro(Vector2(cx, base_y), dest_w, dados, 0.0, false, false, 0.0)
+	_desenhar_carro(Vector2(cx, base_y), dest_w, dados, 0.0, false, 0.0)
 
 
 func _desenhar_carro_jogador() -> void:
@@ -1238,7 +1264,7 @@ func _desenhar_carro_jogador() -> void:
 	if escudo:
 		draw_arc(pos + Vector2(0, -70), 175.0, 0, TAU, 40, Color(0.5, 0.8, 1.0, 0.65), 5.0)
 	var inclinacao := direcao_visual * 0.05
-	_desenhar_carro(pos, 300.0, carro_atual(), inclinacao, nitro_ativo, entrada.frear and speed > 0.0, tempo_total)
+	_desenhar_carro(pos, 300.0, carro_atual(), inclinacao, entrada.frear and speed > 0.0, tempo_total)
 	# Faíscas das batidas
 	for f in faiscas:
 		var cor: Color = f.cor
@@ -1247,7 +1273,7 @@ func _desenhar_carro_jogador() -> void:
 
 
 # ---------------------------------------------------------------- arte do carro (traseira)
-func _desenhar_carro(base: Vector2, largura: float, carro: Dictionary, inclinacao: float, _nitro: bool, freando: bool, tempo_anim: float) -> void:
+func _desenhar_carro(base: Vector2, largura: float, carro: Dictionary, inclinacao: float, freando: bool, tempo_anim: float) -> void:
 	var w := largura
 	var h := largura * 0.52
 	var cor: Color = carro.cor
