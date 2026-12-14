@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://b8gtp71w20mls"]
 
 [ext_resource type="Script" uid="uid://cvrtulakf54xw" path="res://player_tscn.gd" id="1_0xm2m"]
+[ext_resource type="Script" path="res://main.gd" id="9_main"]
 [ext_resource type="Texture2D" uid="uid://dxlxsoew023y8" path="res://Arts/1-removebg-preview.png" id="2_4c57u"]
 [ext_resource type="Texture2D" uid="uid://8gi3qs5bhubh" path="res://Arts/2-removebg-preview.png" id="3_efxa6"]
 [ext_resource type="PackedScene" uid="uid://dpy5qchhvkqp7" path="res://chao.tscn" id="3_h2yge"]
@@ -87,6 +88,7 @@ size = Vector2(1262, 49)
 size = Vector2(70.75, 139.75)
 
 [node name="Node2D" type="Node2D" unique_id=139842718]
+script = ExtResource("9_main")
 
 [node name="Player_tscn" type="CharacterBody2D" parent="." unique_id=17557064]
 position = Vector2(313, 0)
