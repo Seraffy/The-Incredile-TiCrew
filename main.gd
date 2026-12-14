@@ -578,7 +578,8 @@ func _iniciar_fase2() -> void:
 	fase2 = FASE2.new()
 	fase2_camada.add_child(fase2)
 	fase2.corrida_terminada.connect(_on_corrida_terminada)
-	fase2.iniciar({"tempo_fase1": tempo_fase1, "cafes": cafes, "cafes_total": cafes_total, "vidas": vidas})
+	fase2.iniciar({"tempo_fase1": tempo_fase1, "cafes": cafes, "cafes_total": cafes_total, "vidas": vidas,
+		"gla_frames": player.get_node("AnimatedSprite2D").sprite_frames})
 
 
 func _on_corrida_terminada(resultado: Dictionary) -> void:
