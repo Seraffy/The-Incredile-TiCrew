@@ -17,6 +17,9 @@ var respawn := Vector2(140, CHAO_Y - 80)
 
 var hud_vidas: Label
 var hud_cafes: Label
+var hud_boost: Label
+var hud_boost_icones: Array[TextureRect] = []
+var hud_boost_anterior: int = -1
 var hud_tempo: Label
 var overlay: PanelContainer
 var overlay_texto: Label
@@ -39,6 +42,7 @@ func _ready() -> void:
 		if has_node(nome):
 			get_node(nome).queue_free()
 	_arrumar_player()
+	player.cargas_boost_mudaram.connect(_on_cargas_boost_mudaram)
 	_montar_cenario()
 	_montar_fase()
 	_montar_hud()
@@ -438,8 +442,20 @@ func _on_cafe(body: Node2D, no: Node2D) -> void:
 		return
 	cafes += 1
 	tocar("cafe")
+	# Café recarrega 1 carga do peido-boost
+	var recarregou: int = player.recarregar_boost(1)
+	if recarregou > 0:
+		var aviso := _texto("+1 peido-boost!", no.position.x - 70, no.position.y - 70, 24, Color(0.25, 0.55, 0.15))
+		var tween := create_tween()
+		tween.tween_property(aviso, "position:y", aviso.position.y - 36.0, 0.8)
+		tween.parallel().tween_property(aviso, "modulate:a", 0.0, 0.8)
+		tween.tween_callback(aviso.queue_free)
 	_atualizar_hud()
 	no.queue_free()
+
+
+func _on_cargas_boost_mudaram(_atual: int, _maximo: int) -> void:
+	_atualizar_hud()
 
 
 func _on_checkpoint(body: Node2D) -> void:
@@ -478,8 +494,29 @@ func _montar_hud() -> void:
 	add_child(camada)
 	hud_vidas = _texto("", 24, 16, 32, Color(0.75, 0.15, 0.2), camada)
 	hud_cafes = _texto("", 24, 56, 32, Color(0.45, 0.28, 0.12), camada)
+	hud_boost = _texto("Peido-boost:", 24, 96, 32, Color(0.3, 0.55, 0.2), camada)
+	# Ícones de peido: um por carga do boost (aceso = carga disponível)
+	var caixa_icones := HBoxContainer.new()
+	caixa_icones.position = Vector2(250, 90)
+	caixa_icones.add_theme_constant_override("separation", 6)
+	camada.add_child(caixa_icones)
+	var textura_peido: Texture2D = null
+	if ResourceLoader.exists("res://Arts/sprites/peido_icone.png"):
+		textura_peido = load("res://Arts/sprites/peido_icone.png")
+	if textura_peido:
+		for i in player.BOOST_CARGAS_MAX:
+			var icone := TextureRect.new()
+			icone.texture = textura_peido
+			icone.custom_minimum_size = Vector2(46, 46)
+			icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icone.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icone.pivot_offset = Vector2(23, 23)
+			caixa_icones.add_child(icone)
+			hud_boost_icones.append(icone)
+		_texto("(Shift/F)", 412, 101, 24, Color(0.3, 0.55, 0.2), camada)
 	hud_tempo = _texto("", 880, 16, 32, Color(0.15, 0.25, 0.45), camada)
 	_texto("Objetivo: chegar no TRABALHO →", 330, 16, 28, Color(0.15, 0.25, 0.45), camada)
+	_texto("Setas/A,D: mover   Espaço/W: pular   Shift/F: peido-boost   café recarrega o boost", 24, 606, 20, Color.WHITE, camada)
 	_atualizar_hud()
 
 	overlay = PanelContainer.new()
@@ -514,6 +551,22 @@ func _mostrar_overlay(txt: String) -> void:
 func _atualizar_hud() -> void:
 	hud_vidas.text = "Vidas: " + "♥".repeat(maxi(vidas, 0))
 	hud_cafes.text = "Cafés: %d/%d" % [cafes, cafes_total]
+	if hud_boost:
+		var atual: int = player.cargas_boost
+		var maximo: int = player.BOOST_CARGAS_MAX
+		if hud_boost_icones.size() == maximo:
+			hud_boost.text = "Peido-boost:"
+			for i in maximo:
+				# Ícone aceso = carga disponível; apagado = carga gasta
+				hud_boost_icones[i].modulate = Color(1, 1, 1, 1) if i < atual else Color(0.4, 0.4, 0.4, 0.35)
+			if hud_boost_anterior >= 0 and atual > hud_boost_anterior:
+				# Pulso no ícone recarregado pelo café
+				var icone := hud_boost_icones[atual - 1]
+				icone.scale = Vector2(1.35, 1.35)
+				create_tween().tween_property(icone, "scale", Vector2.ONE, 0.25)
+		else:
+			hud_boost.text = "Peido-boost: " + "●".repeat(atual) + "○".repeat(maximo - atual) + " (Shift/F)"
+		hud_boost_anterior = atual
 
 
 func _fmt_tempo(segundos: float) -> String:
@@ -530,9 +583,12 @@ func _montar_audio() -> void:
 	musica.volume_db = -8.0
 	add_child(musica)
 	sons["musica"] = musica
-	for nome in ["pulo", "dano", "cafe", "vitoria", "derrota"]:
+	for nome in ["pulo", "dano", "cafe", "vitoria", "derrota", "peido"]:
+		var caminho := "res://audio/%s.wav" % nome
+		if not ResourceLoader.exists(caminho):
+			continue
 		var p := AudioStreamPlayer.new()
-		p.stream = load("res://audio/%s.wav" % nome)
+		p.stream = load(caminho)
 		add_child(p)
 		sons[nome] = p
 

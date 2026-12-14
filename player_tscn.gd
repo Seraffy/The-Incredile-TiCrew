@@ -1,22 +1,84 @@
 extends CharacterBody2D
-## Player do Gla — movimento de plataforma simples.
+## Player do Gla — movimento de plataforma simples + peido-boost.
+## Aperte Shift (ou F) para soltar um peido que impulsiona o Gla pra frente.
+## Cada boost gasta 1 carga; pegar café recarrega as cargas (main.gd chama
+## recarregar_boost() quando o Gla pega um café).
+
+signal cargas_boost_mudaram(atual: int, maximo: int)
 
 const SPEED := 260.0
 const GRAVITY := 1500.0
 const JUMP_FORCE := -720.0
 
+# --- Peido-boost (ajuste os valores pra deixar mais forte/fraco) ---
+const BOOST_CARGAS_MAX := 3 ## quantas cargas o Gla pode guardar
+const BOOST_VELOCIDADE := 780.0 ## velocidade horizontal durante o boost
+const BOOST_DURACAO := 0.32 ## segundos que cada peido impulsiona
+const BOOST_RECARGA := 0.45 ## tempo mínimo entre um boost e outro
+const BOOST_SUBIDA_AEREA := -170.0 ## empurrãozinho pra cima ao peidar no ar
+
 var ativo := false ## vira true quando a fase começa (main.gd controla)
 var invencivel := false
+var cargas_boost := BOOST_CARGAS_MAX
+
+var _boost_restante := 0.0
+var _boost_recarga_restante := 0.0
+var _ultima_direcao := 1.0 ## pra onde o Gla está virado (1 = direita)
+var _boost_tecla_antes := false
+var _particulas_peido: CPUParticles2D
 
 @onready var animation: AnimatedSprite2D = $AnimatedSprite2D
+
+
+func _ready() -> void:
+	_criar_particulas_peido()
+	cargas_boost_mudaram.emit(cargas_boost, BOOST_CARGAS_MAX)
+
+
+func _criar_particulas_peido() -> void:
+	# Nuvem verdinha que sai atrás do Gla durante o boost (sem precisar de asset)
+	_particulas_peido = CPUParticles2D.new()
+	_particulas_peido.amount = 34
+	_particulas_peido.lifetime = 0.5
+	_particulas_peido.emitting = false
+	_particulas_peido.local_coords = false
+	_particulas_peido.direction = Vector2(-1, 0)
+	_particulas_peido.spread = 28.0
+	_particulas_peido.initial_velocity_min = 140.0
+	_particulas_peido.initial_velocity_max = 260.0
+	_particulas_peido.gravity = Vector2(0, -40) # a nuvem sobe devagarinho
+	_particulas_peido.scale_amount_min = 1.0
+	_particulas_peido.scale_amount_max = 2.0
+	_particulas_peido.color = Color(0.62, 0.85, 0.38, 0.5)
+	_particulas_peido.position = Vector2(0, -45)
+	_particulas_peido.z_index = -1
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 1))
+	grad.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 32
+	tex.height = 32
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	_particulas_peido.texture = tex
+	add_child(_particulas_peido)
 
 
 func _physics_process(delta: float) -> void:
 	if not ativo:
 		velocity = Vector2.ZERO
+		if _particulas_peido:
+			_particulas_peido.emitting = false
 		return
 
-	velocity.y += GRAVITY * delta
+	_boost_restante = maxf(_boost_restante - delta, 0.0)
+	_boost_recarga_restante = maxf(_boost_recarga_restante - delta, 0.0)
+
+	# Gravidade mais leve durante o boost, pra ele deslizar mais longe
+	var gravidade := GRAVITY * (0.35 if _boost_restante > 0.0 else 1.0)
+	velocity.y += gravidade * delta
 
 	var direction := Input.get_axis("ui_left", "ui_right")
 	# Aceita A/D além das setas
@@ -24,20 +86,44 @@ func _physics_process(delta: float) -> void:
 		direction = -1.0
 	elif Input.is_key_pressed(KEY_D):
 		direction = 1.0
+	if direction != 0.0:
+		_ultima_direcao = direction
+
+	# Peido-boost: Shift ou F (ação "peido_boost" do projeto também vale)
+	var tecla_boost := false
+	if InputMap.has_action("peido_boost"):
+		tecla_boost = Input.is_action_pressed("peido_boost")
+	tecla_boost = tecla_boost or Input.is_physical_key_pressed(KEY_SHIFT) \
+		or Input.is_physical_key_pressed(KEY_F)
+	if tecla_boost and not _boost_tecla_antes:
+		tentar_boost(direction)
+	_boost_tecla_antes = tecla_boost
 
 	if is_on_floor() and (Input.is_action_just_pressed("ui_accept") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)):
 		velocity.y = JUMP_FORCE
 		get_tree().call_group("jogo", "tocar", "pulo")
 
-	if direction != 0.0:
-		velocity.x = direction * SPEED
-		animation.flip_h = direction < 0.0
+	if _boost_restante > 0.0:
+		velocity.x = _ultima_direcao * BOOST_VELOCIDADE
+		velocity.y = minf(velocity.y, 40.0)
+		animation.flip_h = _ultima_direcao < 0.0
+		_particulas_peido.direction = Vector2(-_ultima_direcao, 0)
+		_particulas_peido.emitting = true
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, SPEED)
+		_particulas_peido.emitting = false
+		if direction != 0.0:
+			velocity.x = direction * SPEED
+			animation.flip_h = direction < 0.0
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, SPEED)
 
 	# Animação conforme o estado (só troca quando muda, pra não travar no frame 1)
 	var alvo := "Gla Parado"
-	if not is_on_floor():
+	animation.speed_scale = 1.0
+	if _boost_restante > 0.0:
+		alvo = "Gla_Corre"
+		animation.speed_scale = 1.8
+	elif not is_on_floor():
 		alvo = "jump"
 	elif direction != 0.0:
 		alvo = "Gla_Corre"
@@ -47,11 +133,46 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
+func tentar_boost(direcao_input: float) -> bool:
+	## Solta o peido-boost se tiver carga. Retorna true se o boost aconteceu.
+	if cargas_boost <= 0 or _boost_recarga_restante > 0.0:
+		return false
+	if direcao_input != 0.0:
+		_ultima_direcao = direcao_input
+	cargas_boost -= 1
+	cargas_boost_mudaram.emit(cargas_boost, BOOST_CARGAS_MAX)
+	_boost_restante = BOOST_DURACAO
+	_boost_recarga_restante = BOOST_RECARGA
+	velocity.x = _ultima_direcao * BOOST_VELOCIDADE
+	if not is_on_floor():
+		velocity.y = minf(velocity.y, BOOST_SUBIDA_AEREA)
+	_particulas_peido.direction = Vector2(-_ultima_direcao, 0)
+	_particulas_peido.emitting = true
+	get_tree().call_group("jogo", "tocar", "peido")
+	# Esticadinha cômica do sprite durante o impulso
+	var tween := create_tween()
+	tween.tween_property(animation, "scale", Vector2(1.45, 0.95), 0.08)
+	tween.tween_property(animation, "scale", Vector2(1.1, 1.1), 0.22)
+	return true
+
+
+func recarregar_boost(qtd: int = 1) -> int:
+	## Recarrega cargas do peido-boost (o café chama isso). Retorna quantas voltaram.
+	var antes := cargas_boost
+	cargas_boost = mini(BOOST_CARGAS_MAX, cargas_boost + qtd)
+	if cargas_boost != antes:
+		cargas_boost_mudaram.emit(cargas_boost, BOOST_CARGAS_MAX)
+	return cargas_boost - antes
+
+
 func levar_dano(origem_x: float) -> void:
 	## Empurrão pra trás + piscando invencível por 1.5s. Quem conta as vidas é o main.gd.
 	if invencivel:
 		return
 	invencivel = true
+	_boost_restante = 0.0
+	if _particulas_peido:
+		_particulas_peido.emitting = false
 	velocity.x = signf(global_position.x - origem_x) * 320.0
 	if velocity.x == 0.0:
 		velocity.x = -320.0
