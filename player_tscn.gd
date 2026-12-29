@@ -73,11 +73,32 @@ func _criar_particulas_peido() -> void:
 	add_child(_particulas_peido)
 
 
+func sincronizar_tecla_boost() -> void:
+	# Shift/F já segurado ao começar não conta como "apertou agora"
+	# (antes, segurar Shift na tela inicial gastava um peido-boost)
+	_boost_tecla_antes = _tecla_boost_pressionada()
+
+
+func _tecla_boost_pressionada() -> bool:
+	var tecla := false
+	if InputMap.has_action("peido_boost"):
+		tecla = Input.is_action_pressed("peido_boost")
+	return tecla or Input.is_physical_key_pressed(KEY_SHIFT) \
+		or Input.is_physical_key_pressed(KEY_F)
+
+
 func _physics_process(delta: float) -> void:
 	if not ativo:
-		velocity = Vector2.ZERO
+		# Inativo (título/chegada/game over): só a gravidade age, pra o Gla
+		# não congelar no ar atrás do painel
 		if _particulas_peido:
 			_particulas_peido.emitting = false
+		if is_on_floor():
+			velocity = Vector2.ZERO
+		else:
+			velocity.x = 0.0
+			velocity.y += GRAVITY * delta
+			move_and_slide()
 		return
 
 	_boost_restante = maxf(_boost_restante - delta, 0.0)
@@ -97,11 +118,7 @@ func _physics_process(delta: float) -> void:
 		_ultima_direcao = direction
 
 	# Peido-boost: Shift ou F (ação "peido_boost" do projeto também vale)
-	var tecla_boost := false
-	if InputMap.has_action("peido_boost"):
-		tecla_boost = Input.is_action_pressed("peido_boost")
-	tecla_boost = tecla_boost or Input.is_physical_key_pressed(KEY_SHIFT) \
-		or Input.is_physical_key_pressed(KEY_F)
+	var tecla_boost := _tecla_boost_pressionada()
 	if tecla_boost and not _boost_tecla_antes:
 		tentar_boost(direction)
 	_boost_tecla_antes = tecla_boost
@@ -175,9 +192,10 @@ func recarregar_boost(qtd: int = 1) -> int:
 	return cargas_boost - antes
 
 
-func levar_dano(origem_x: float) -> void:
+func levar_dano(origem_x: float, forcar := false) -> void:
 	## Empurrão pra trás + piscando invencível por 1.5s. Quem conta as vidas é o main.gd.
-	if invencivel:
+	## forcar renova a proteção mesmo já invencível (respawn do buraco).
+	if invencivel and not forcar:
 		return
 	invencivel = true
 	_boost_restante = 0.0
